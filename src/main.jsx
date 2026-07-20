@@ -516,24 +516,68 @@ function BusinessBrain({ profile, setProfile, assets, setAssets }) {
 }
 
 function Coach({ mission, profile }) {
-  const messages = useMemo(() => [
-    "งานถัดไปของคุณไม่ใช่การทำคอนเทนต์เพิ่ม แต่คือการสร้างหลักฐานจากตลาด",
-    `เพราะกลุ่มเป้าหมายของคุณคือ ${profile.audience} ให้ถามพฤติกรรมการซื้อจริง ไม่ใช่ถามแค่ว่าสนใจไหม`,
-    `ภารกิจตอนนี้คือ ${mission.title} ให้จบสคริปต์สัมภาษณ์ก่อนเริ่มทำบทเรียนสินค้า`,
+  const starterMessages = useMemo(() => [
+    { role: "coach", text: "งานถัดไปของคุณไม่ใช่การทำคอนเทนต์เพิ่ม แต่คือการสร้างหลักฐานจากตลาด" },
+    { role: "coach", text: `เพราะกลุ่มเป้าหมายของคุณคือ ${profile.audience} ให้ถามพฤติกรรมการซื้อจริง ไม่ใช่ถามแค่ว่าสนใจไหม` },
+    { role: "coach", text: `ภารกิจตอนนี้คือ ${mission.title} ให้จบสคริปต์สัมภาษณ์ก่อนเริ่มทำบทเรียนสินค้า` },
   ], [mission.title, profile.audience]);
+  const [messages, setMessages] = useState(starterMessages);
+  const [input, setInput] = useState("");
+  const [isAsking, setIsAsking] = useState(false);
+  const [error, setError] = useState("");
+
+  const askCoach = async () => {
+    const question = input.trim();
+    if (!question || isAsking) return;
+
+    setInput("");
+    setError("");
+    setMessages((items) => [...items, { role: "user", text: question }]);
+    setIsAsking(true);
+
+    try {
+      const response = await fetch("/api/coach", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: question, profile, mission }),
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data?.error || "เรียกโค้ชไม่สำเร็จ");
+      }
+
+      setMessages((items) => [...items, { role: "coach", text: data.answer }]);
+    } catch (apiError) {
+      setError(apiError instanceof Error ? apiError.message : "เรียกโค้ชไม่สำเร็จ");
+    } finally {
+      setIsAsking(false);
+    }
+  };
 
   return (
     <section className="coach-page">
       <div className="panel coach-panel">
         <SectionTitle icon={MessageSquareText} title="โค้ชเอไอของ JR" />
         {messages.map((message, index) => (
-          <div className={index === 0 ? "coach-message strong" : "coach-message"} key={message}>
-            {message}
+          <div className={message.role === "user" ? "coach-message user" : index === 0 ? "coach-message strong" : "coach-message"} key={`${message.role}-${index}-${message.text}`}>
+            {message.text}
           </div>
         ))}
+        {isAsking && <div className="coach-message">โค้ชกำลังวิเคราะห์...</div>}
+        {error && <p className="warning">{error}</p>}
         <div className="coach-compose">
-          <input placeholder="ถามเรื่องกลยุทธ์ ข้อเสนอ ตรวจสอบตลาด หรือเปิดขาย" />
-          <button className="primary">ถาม</button>
+          <input
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") askCoach();
+            }}
+            placeholder="ถามเรื่องกลยุทธ์ ข้อเสนอ ตรวจสอบตลาด หรือเปิดขาย"
+          />
+          <button className="primary" onClick={askCoach} disabled={isAsking}>
+            {isAsking ? "กำลังตอบ" : "ถาม"}
+          </button>
         </div>
       </div>
       <div className="panel">

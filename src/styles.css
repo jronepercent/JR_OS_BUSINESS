@@ -643,6 +643,13 @@ input {
   color: #fff;
 }
 
+.coach-message.user {
+  margin-left: auto;
+  max-width: 82%;
+  background: hsl(var(--primary));
+  color: #fff;
+}
+
 .coach-compose {
   display: flex;
   gap: 10px;
